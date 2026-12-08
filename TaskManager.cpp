@@ -9,10 +9,47 @@ std::optional<std::chrono::year_month_day> TaskManager::toDate(std::string dateS
 
      if (!in.fail())
      {
-        return parsedDate;
+      return parsedDate;
      } else {
       return std::nullopt;
      }
+}
+
+
+std::optional<std::chrono::year_month_day> TaskManager::getDate() {
+   std::string year, month, day, raw_date;
+
+    std::cout << "Initializing dueDate: " << std::endl;
+
+    std::cout << "Enter year: ";
+    if (!(std::cin >> year)) {
+        return std::nullopt;
+    }
+
+    std::cout << "Enter month: ";
+    if (!(std::cin >> month)) {
+        return std::nullopt;
+    }
+
+    std::cout << "Enter day: ";
+    if (!(std::cin >> day)) {
+        return std::nullopt;
+    }
+
+    std::cin.ignore(
+        std::numeric_limits<std::streamsize>::max(), '\n'
+    );
+
+    raw_date = year + "-" + month + "-" + day;
+
+    auto parsedDate = toDate(raw_date);
+
+    if(!parsedDate.has_value()) {
+      std::cout << "Unable to parse date" << std::endl;
+      return std::nullopt;
+    }   
+
+    return parsedDate;
 }
 
 bool TaskManager::menu() {
@@ -27,20 +64,14 @@ bool TaskManager::menu() {
    std::cout << "X - Exit" << std::endl;
 
    std::cout << std::endl;
-   std::string input;
+
    std::cout << "Enter your choice: ";
+   auto input = getInput(1);
 
-   std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-   //Attempt to read input
-   if (!std::getline(std::cin, input)) {
-      std::cout << "\nInput stream closed. Exiting.\n";
-      return true;
-   }
-
-   if(input.size() != 1) {
-      std::cout << "Error. Please enter a single letter.\n";
+   if(!input) {
       return false;
    }
+
 
    char user_choice = static_cast<char>(std::toupper(static_cast<unsigned char>(input[0])));
 
@@ -50,7 +81,11 @@ bool TaskManager::menu() {
          break;
       }
       case 'A': {
-         addTask(currentTasks);
+         if(addTask(currentTasks)) {
+            std::cout << "Task added sucessfully!\n";
+         } else {
+            std::cout << "Task could not be added.\n";
+         }
          break;
       }
       case 'V': {
@@ -75,99 +110,140 @@ bool TaskManager::menu() {
 
    }
 
-   return false;
+   if(!std::cin) {
+      return true;
+   } else {
+      return false;
+   }
 }
 
 bool TaskManager::confirmExit() {
-   std::cout << "Saving list and ending program." << std::endl;
+   std::cout << "Ending program." << std::endl;
    return true;
 }
 
-bool TaskManager::addTask(std::vector<Task> &list) {
-   std::cout << std::endl;
-   std::chrono::year_month_day parsedDueDate;
+bool TaskManager::addTask(std::vector<Task> &list)
+{
+    std::cout << std::endl;
+    auto parsedDueDate = getDate();
 
-   //getting dutDate
-   std::string year, month, day, raw_date;
-   std::cout << "Initializing dueDate: " << std::endl;
-   std::cout << "Enter year: ";
-   std::cin >> year;
-   std::cout << "Enter month: ";
-   std::cin >> month;
-   std::cout << "Enter day: ";
-   std::cin >> day;
-   
-   raw_date = year + "-" + month + "-" + day;
-   
-   auto result = toDate(raw_date);
-   if (!result.has_value()) {
-    std::cout << "Unable to parse date.\n";
-    return false;
-   }
-
-   //filtered date
-   parsedDueDate = result.value();
-
-   std::cin.ignore(
-    std::numeric_limits<std::streamsize>::max(), '\n'
-   );
-
-   std::cout << std::endl;
-
-   std::cout << "Enter task name: ";
-   std::string task_name;
-   std::getline(std::cin, task_name);
-
-   std::cout << "Enter the task description: ";
-   std::string description;
-   std::getline(std::cin, description);
-
-   try {
-      list.emplace_back(parsedDueDate, task_name, description);
-   } catch (const std::invalid_argument &e) {
-      std::cout << e.what() << '\n';
+    std::cout << "Enter task name: ";
+    auto task_name = getInput();
+    if(!task_name) {
       return false;
-   }
-   
-   return true;
+    }
+
+    std::cout << "Enter the task description: ";
+    auto description = getInput();
+    if(!description) {
+      return false;
+    }
+
+    try {
+        list.emplace_back(parsedDueDate, task_name, description);
+    } catch (const std::invalid_argument &e) {
+        std::cout << e.what() << '\n';
+        return false;
+    }
+
+    return true;
 }
 
 void TaskManager::editTask(std::vector<Task> &list)
 {
-
    while (true) {
-   std::cout << "Edit Menu" << std::endl;
-   std::cout << "============" << std::endl;
+
+   if(list.empty()) {
+      std::cout << "No tasks to edit.\n";
+      return;
+   }
+   std::cout << std::endl;
+   printTaskList(list);
    std::cout << "Select your task using numbers 1 to " << list.size() << std::endl;   
    std::cout << "X - Exit\n" << std::endl;
 
-   std::cin.ignore(
-    std::numeric_limits<std::streamsize>::max(), '\n'
-   );
-
-   char input;
    std::cout << "Enter your choice: ";
-   std::cin >> input;
-   input = static_cast<char>(std::toupper(static_cast<unsigned char>(input)));
+   auto input = getInput();
 
-   if(input == 'x') {
+   if(!input)
+      return;
+
+   if(input == "X" || input == "x" ) {
       std::cout << "Exiting..." << std::endl;
       break;
    }
-   if(input > 0 && input <= list.size()) {
-      if(!editMenu())
-         continue;
-      else {
+
+   int selection;
+
+   try {
+      std::size_t pos;
+      selection = std::stoi(input.value(), &pos);
+
+      if(pos != input.value().size()) {
+         std::cout << "Invalid input.\n";
          continue;
       }
-   } else {
-      std::cout << "Invalid input. Please try again." << std::endl;
+   } catch (const std::invalid_argument&) {
+      std::cout << "Please enter a number.\n";
       continue;
+   } catch(const std::out_of_range&) {
+      std::cout << "Number is too large.\n";
+      continue;
+   }
+
+   if(selection <= 0 || static_cast<size_t>(selection) > list.size()) {
+      std::cout << "Invalid task number" << std::endl;
+      continue;
+   }
+
+   if(editMenu(list.at(selection-1))) {
+      return;
    }
    }
 }
 
-bool editMenu() {}
+bool TaskManager::editMenu(Task &task) {
+   while(true) {
+   std::cout << "Edit Menu" << std::endl;
+   std::cout << "============" << std::endl;
+   std::cout << "1 - Change due date" << std::endl;
+   std::cout << "2 - Change name" << std::endl;
+   std::cout << "3 - Change description" << std::endl;
+   std::cout << "4 - Change status" << std::endl;   
+   std::cout << "X - Exit" << std::endl;
+
+   auto selection = getInput(1);
+
+   if(!selection) {
+      return false;
+   }
+
+   switch((*selection)[0]) {
+      case '1': {
+         break;
+      }
+      case '2': {
+         auto name = getInput();
+         if(!name) {
+         return false;
+         }
+         if(task.setName(*name)) {
+            std::cout << "Task name successfully updated.\n";
+         } else {
+            std::cout << "Invalid task name. Try again. \n";
+         }
+         break;
+      }
+   }
+
+
+
+}
+
+
+   
+   return false;
+};
 
 void TaskManager::viewTasks() {
    //prints all of the task lists
@@ -192,49 +268,43 @@ std::vector<Task>* TaskManager::selectList() {
       std::cout << "[2] Completed Tasks" << std::endl;
       std::cout << "[3] Overdue Tasks" << std::endl;
 
-      char input;
-
       while(true) {
          std::cout << "Enter your choice (1-3): ";
+         auto input = getInput(1);         
 
-         if(!(std::cin >> input)) {
+         if(!input) {
             std::cout << "Input unavailable. Exiting";
-            return nullptr;
+            break;
          } 
          
-         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');         
          
-         if (input == '1' || input == '2' || input == '3') {
+         if (input == "1" || input == "2" || input == "3") {
             break;
          }
 
          std::cout << "Invalid input. Try again" << std::endl;
+
+         switch((*input)[0]) {
+            case '1': {
+               return &currentTasks;
+            }
+
+            case '2': {
+               return &completedTasks;
+            }
+
+            case '3': {
+               return &overdueTasks;
+            }
+
+            default: {
+               return nullptr;
+            }
+
+         }
       }
 
-      switch(input) {
-         case '1': {
-            printTaskList(currentTasks);
-            return &currentTasks;
-         }
 
-         case '2': {
-            printTaskList(completedTasks);
-            return &completedTasks;
-         }
-
-         case '3': {
-            printTaskList(overdueTasks);
-            return &overdueTasks;
-         }
-
-         default: {
-            std::cout << "Invalid choice. Try again. \n";
-            break;
-         }
-
-      }
-
-      return nullptr;
 }
 
 void TaskManager::loadTaskList()
@@ -252,10 +322,32 @@ void TaskManager::printTaskList(const std::vector<Task> &list) const {
    printHeader();
 
    for (std::size_t i = 0; i < list.size(); ++i) {
-    std::cout << "[" << i + 1 << "] " << list.at(i) << '\n';
+      std::string number = "[" + std::to_string(i + 1) + "]";
+
+      std::cout << std::left << std::setw(6) << number
+               << list.at(i) << '\n';
    }
 }
 
 void TaskManager::printHeader() const {
-       std::cout << std::left << "#" << std::setw(15) << "Date Created" << std::setw(15) << "Date Due" << std::setw(40) << "Description" << std::setw(25) << "Task Name" <<  "Completion Status" << '\n';
+       std::cout << std::left << std::setw(6) << "#" << std::setw(15) << "Date Created" << std::setw(15) << "Date Due" << std::setw(40) << "Description" << std::setw(25) << "Task Name" <<  "Completion Status" << '\n';
+}
+
+std::optional<std::string> TaskManager::getInput(const std::optional<size_t> &required_size) {
+   while(true) {
+   std::string output;
+
+   if(!std::getline(std::cin, output)) {
+      std::cout << "Input stream closed. Exiting" << std::endl;
+      return std::nullopt;
+   }
+
+   if(required_size.has_value() && output.size() != required_size.value()) {
+      std::cout << "Invalid input length. Try again." << std::endl;
+      continue;
+   }
+
+   return output;
+}
+
 }

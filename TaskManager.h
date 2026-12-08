@@ -8,6 +8,7 @@
 #include <cctype>
 #include <optional>
 #include <limits>
+#include <stdexcept>
 
 
 class TaskManager {
@@ -19,7 +20,23 @@ class TaskManager {
     static std::optional<std::chrono::year_month_day> toDate(std::string dateStr);
     void printTaskList(const std::vector<Task> &list) const;
     void printHeader() const;
-    bool editMenu();
+    bool editMenu(Task &task);
+
+    enum class InputStatus {
+        Success,
+        InvalidLength,
+        StreamFailed
+    };
+
+    struct InputResult {
+        std::string input;
+        InputStatus status;
+    };
+
+    static std::optional<std::string> getInput(const std::optional<size_t> &required_size = std::nullopt);    
+    static std::optional<std::chrono::year_month_day> getDate();
+
+
 
 
     public:
