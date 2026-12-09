@@ -69,13 +69,14 @@ bool TaskManager::menu() {
    auto input = getInput(1);
 
    if(!input) {
-      return false;
+      return true;
    }
 
+   for(char &c : *input) {
+      c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+   }
 
-   char user_choice = static_cast<char>(std::toupper(static_cast<unsigned char>(input[0])));
-
-   switch(user_choice) {
+   switch((*input)[0]) {
       case 'L': {
          loadTaskList();
          break;
@@ -96,7 +97,7 @@ bool TaskManager::menu() {
          std::vector<Task>* chosen_list = selectList();
          if(chosen_list != nullptr) {
          editTask(*chosen_list);            
-         }
+         } 
          break;
       }
       case 'X': {
@@ -127,6 +128,10 @@ bool TaskManager::addTask(std::vector<Task> &list)
     std::cout << std::endl;
     auto parsedDueDate = getDate();
 
+    if(!parsedDueDate) {
+      return false;
+    }
+
     std::cout << "Enter task name: ";
     auto task_name = getInput();
     if(!task_name) {
@@ -140,7 +145,7 @@ bool TaskManager::addTask(std::vector<Task> &list)
     }
 
     try {
-        list.emplace_back(parsedDueDate, task_name, description);
+        list.emplace_back(*parsedDueDate, *task_name, *description);
     } catch (const std::invalid_argument &e) {
         std::cout << e.what() << '\n';
         return false;
@@ -170,7 +175,7 @@ void TaskManager::editTask(std::vector<Task> &list)
 
    if(input == "X" || input == "x" ) {
       std::cout << "Exiting..." << std::endl;
-      break;
+      return;
    }
 
    int selection;
@@ -179,7 +184,7 @@ void TaskManager::editTask(std::vector<Task> &list)
       std::size_t pos;
       selection = std::stoi(input.value(), &pos);
 
-      if(pos != input.value().size()) {
+      if(pos != (*input).size()) {
          std::cout << "Invalid input.\n";
          continue;
       }
@@ -195,10 +200,10 @@ void TaskManager::editTask(std::vector<Task> &list)
       std::cout << "Invalid task number" << std::endl;
       continue;
    }
-
-   if(editMenu(list.at(selection-1))) {
+   // if the input stream has closed and we need to end the program
+   if(!editMenu(list.at(selection-1))) {
       return;
-   }
+   } 
    }
 }
 
@@ -220,6 +225,16 @@ bool TaskManager::editMenu(Task &task) {
 
    switch((*selection)[0]) {
       case '1': {
+         auto new_date = getDate();
+         if(!new_date) {
+            return false;
+         } else {
+            if(task.setDueDate(*new_date)) {
+               std::cout << "Task due date successfully updated. \n";
+            } else {
+               std::cout << "Invalid task due date. Try again. \n";
+            }
+         }
          break;
       }
       case '2': {
@@ -234,15 +249,25 @@ bool TaskManager::editMenu(Task &task) {
          }
          break;
       }
+      case '3': {
+         auto description = getInput();
+         if(!description) {
+         return false;
+         }
+         task.setDescription(*description);
+         break;
+      }
+      case '4': {
+         task.setStatus();
+         break;
+      }
+      case 'x':
+      case 'X': {
+         return true;
+      }
+
    }
-
-
-
-}
-
-
-   
-   return false;
+   }
 };
 
 void TaskManager::viewTasks() {
@@ -273,16 +298,8 @@ std::vector<Task>* TaskManager::selectList() {
          auto input = getInput(1);         
 
          if(!input) {
-            std::cout << "Input unavailable. Exiting";
-            break;
-         } 
-         
-         
-         if (input == "1" || input == "2" || input == "3") {
-            break;
-         }
-
-         std::cout << "Invalid input. Try again" << std::endl;
+            return nullptr;
+         }          
 
          switch((*input)[0]) {
             case '1': {
@@ -298,13 +315,12 @@ std::vector<Task>* TaskManager::selectList() {
             }
 
             default: {
-               return nullptr;
+               std::cout << "Invalid input. Try again. \n";
+               break;
             }
 
          }
       }
-
-
 }
 
 void TaskManager::loadTaskList()
