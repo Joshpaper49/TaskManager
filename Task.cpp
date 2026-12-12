@@ -122,7 +122,11 @@ void Task::setStatus()
     completion_status = !completion_status;
 }
 
-bool Task::isOverdue() {
+bool Task::isOverdue() const {
     std::chrono::year_month_day current_date {getCurrentLocalDate()};
     return (current_date > dateDue); 
+}
+
+bool Task::isCompleted() const {
+    return completion_status;
 }

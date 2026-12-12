@@ -9,7 +9,7 @@
 #include <optional>
 #include <limits>
 #include <stdexcept>
-
+#include <iterator>
 
 class TaskManager {
     private:
@@ -21,6 +21,8 @@ class TaskManager {
     void printTaskList(const std::vector<Task> &list) const;
     void printHeader() const;
     bool editMenu(Task &task);
+    void updateTaskList();
+    void redistributeTasks(std::vector<Task> &list);
 
     enum class InputStatus {
         Success,

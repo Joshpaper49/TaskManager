@@ -15,7 +15,6 @@ std::optional<std::chrono::year_month_day> TaskManager::toDate(std::string dateS
      }
 }
 
-
 std::optional<std::chrono::year_month_day> TaskManager::getDate() {
    std::string year, month, day, raw_date;
 
@@ -53,6 +52,7 @@ std::optional<std::chrono::year_month_day> TaskManager::getDate() {
 }
 
 bool TaskManager::menu() {
+   updateTaskList();
 
    std::cout << std::endl;
    std::cout << "Task Manager" << std::endl;
@@ -72,11 +72,9 @@ bool TaskManager::menu() {
       return true;
    }
 
-   for(char &c : *input) {
-      c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-   }
+   char choice = static_cast<char>(std::toupper(static_cast<unsigned char>((*input)[0])));
 
-   switch((*input)[0]) {
+   switch(choice) {
       case 'L': {
          loadTaskList();
          break;
@@ -111,11 +109,7 @@ bool TaskManager::menu() {
 
    }
 
-   if(!std::cin) {
-      return true;
-   } else {
-      return false;
-   }
+   return !std::cin;
 }
 
 bool TaskManager::confirmExit() {
@@ -157,11 +151,14 @@ bool TaskManager::addTask(std::vector<Task> &list)
 void TaskManager::editTask(std::vector<Task> &list)
 {
    while (true) {
+   
+   updateTaskList();
 
    if(list.empty()) {
       std::cout << "No tasks to edit.\n";
       return;
    }
+
    std::cout << std::endl;
    printTaskList(list);
    std::cout << "Select your task using numbers 1 to " << list.size() << std::endl;   
@@ -227,7 +224,11 @@ bool TaskManager::editMenu(Task &task) {
       case '1': {
          auto new_date = getDate();
          if(!new_date) {
-            return false;
+            if(!std::cin) {
+               return false;               
+            }
+            break;
+
          } else {
             if(task.setDueDate(*new_date)) {
                std::cout << "Task due date successfully updated. \n";
@@ -238,6 +239,7 @@ bool TaskManager::editMenu(Task &task) {
          break;
       }
       case '2': {
+         std::cout << "Enter new task name: ";
          auto name = getInput();
          if(!name) {
          return false;
@@ -255,15 +257,21 @@ bool TaskManager::editMenu(Task &task) {
          return false;
          }
          task.setDescription(*description);
+         std::cout << "Task description successfully updated.\n";
          break;
       }
       case '4': {
          task.setStatus();
+         std::cout << "Task completion status updated.\n";
          break;
       }
       case 'x':
       case 'X': {
          return true;
+      }
+      default: {
+         std::cout << "Invalid selection. Try again.\n";
+         break;
       }
 
    }
@@ -366,4 +374,38 @@ std::optional<std::string> TaskManager::getInput(const std::optional<size_t> &re
    return output;
 }
 
+}
+
+void TaskManager::updateTaskList() {
+   redistributeTasks(currentTasks);
+   redistributeTasks(overdueTasks);
+   redistributeTasks(completedTasks);
+
+}
+
+void TaskManager::redistributeTasks(std::vector<Task> &list) {
+   auto it = list.begin();
+   while(it != list.end()) {
+
+      std::vector<Task>* destination = nullptr;      
+
+      //determine where this task should potentially be going
+      if(it->isCompleted()) {
+         destination = &completedTasks;
+      }
+      else if(it->isOverdue()) {
+         destination = &overdueTasks;
+      } else {
+         destination = &currentTasks;
+      }
+
+
+      //logic to decide whether to transfer task to move on
+         if(destination == &list) {
+            ++it;
+         } else {
+            destination->push_back(*it);
+            it = list.erase(it);
+         }
+   }
 }

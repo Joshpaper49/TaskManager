@@ -29,7 +29,8 @@ public:
     bool setName(const std::string &name);
     void setDescription(const std::string &description);
     void setStatus();
-    bool isOverdue();
+    bool isOverdue() const;
+    bool isCompleted() const;
 
     ~Task() = default;
 };
